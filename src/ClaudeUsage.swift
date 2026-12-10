@@ -274,6 +274,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // Transition tracking
     var previousFiveHourUtil: Double = -1
+    /// Whether `previousFiveHourUtil` came from the 5-hour window or the weekly fallback.
+    var lastClaudeStatusWasSession = true
     var previousExtraUtil: Double = -1
     var previousSpentCredits: Double?
     var lastScopedWeeklyUtilization: Double?

@@ -1283,6 +1283,16 @@ curl -sS 'https://api.anthropic.com/api/oauth/usage' \\
 
         lastFetchDate = Date()
         updateUsageItem(key: "five_hour", limit: usage.five_hour, windowSeconds: 5 * 3600)
+        // Plans without a session limit (Ultra) return `five_hour: null` beside a weekly reading;
+        // hide the row rather than leave a permanent "5-hour: --".
+        let hasNoSessionLimit = ClaudeSessionLimit.isAbsent(
+            fiveHourUtilization: usage.five_hour?.utilization,
+            sevenDayUtilization: usage.seven_day?.utilization
+        )
+        usageItems["five_hour"]?.isHidden = hasNoSessionLimit
+        if hasNoSessionLimit {
+            rateItems["five_hour"]?.isHidden = true
+        }
         lastOverallWeeklyUtilization = usage.seven_day?.utilization
         updateUsageItem(key: "seven_day", limit: usage.seven_day, windowSeconds: 7 * 86400)
         updateScopedWeeklyItem(scopedWeeklyLimit(usage))
@@ -1312,30 +1322,41 @@ curl -sS 'https://api.anthropic.com/api/oauth/usage' \\
             rateItems["extra_usage"]?.isHidden = true
         }
 
-        if let fiveHour = usage.five_hour {
-            let pct = Int(fiveHour.utilization)
-            let reset = fiveHour.resets_at.map { formatReset($0) } ?? "--"
-
-            if let resetStr = fiveHour.resets_at {
-                let parsedDate = isoFormatter.date(from: resetStr) ?? isoFormatterNoFrac.date(from: resetStr)
-                if let newResetDate = parsedDate {
-                    if let lastReset = lastKnownResetDate, abs(newResetDate.timeIntervalSince(lastReset)) > 60 {
-                        triggerAlarmIfNeeded(endedSessionUtil: lastSessionFinalUtil)
-                    }
-                    lastKnownResetDate = newResetDate
-                    scheduleAlarmCheckTimer(for: newResetDate)
+        // The session alarm only makes sense for the 5-hour window.
+        if let resetStr = usage.five_hour?.resets_at {
+            let parsedDate = isoFormatter.date(from: resetStr) ?? isoFormatterNoFrac.date(from: resetStr)
+            if let newResetDate = parsedDate {
+                if let lastReset = lastKnownResetDate, abs(newResetDate.timeIntervalSince(lastReset)) > 60 {
+                    triggerAlarmIfNeeded(endedSessionUtil: lastSessionFinalUtil)
                 }
+                lastKnownResetDate = newResetDate
+                scheduleAlarmCheckTimer(for: newResetDate)
             }
+        }
+        if let fiveHour = usage.five_hour {
+            lastSessionFinalUtil = fiveHour.utilization
+            previousSessionHadUsage = fiveHour.utilization > 0
+        }
 
-            let newUtil = fiveHour.utilization
+        // The menu bar tracks the session window, and falls back to weekly on plans without one.
+        let statusLimit = usage.five_hour ?? usage.seven_day
+        let statusIsSession = usage.five_hour != nil
+        if statusIsSession != lastClaudeStatusWasSession {
+            // Comparing a weekly reading against a session baseline would misfire the alerts.
+            previousFiveHourUtil = -1
+            lastClaudeStatusWasSession = statusIsSession
+        }
+        if let statusLimit {
+            let pct = Int(statusLimit.utilization)
+            let reset = statusLimit.resets_at.map { formatReset($0) } ?? "--"
+
+            let newUtil = statusLimit.utilization
             let priorUtil = previousFiveHourUtil >= 0 ? previousFiveHourUtil : nil
             if previousFiveHourUtil >= 0 && previousFiveHourUtil < 100 && newUtil >= 100 {
                 if alert100Enabled {
                     playClicks(count: 2, soundName: selectedSoundName)
                 }
             }
-            lastSessionFinalUtil = newUtil
-            previousSessionHadUsage = newUtil > 0
             previousFiveHourUtil = newUtil
 
             let extra = usage.extra_usage
@@ -1361,6 +1382,9 @@ curl -sS 'https://api.anthropic.com/api/oauth/usage' \\
             hasData = true
             claudeStatusText = currentPct
             statusItem.length = NSStatusItem.variableLength
+        } else {
+            hasData = false
+            claudeStatusText = nil
         }
 
         if let extra = usage.extra_usage, let util = extra.utilization {
@@ -1781,7 +1805,7 @@ curl -sS 'https://api.anthropic.com/api/oauth/usage' \\
         menuBarOwnership = MenuBarOwnershipResolver.resolve(
             current: menuBarOwnership,
             utilizations: [
-                .claude: claudeUsage?.five_hour?.utilization,
+                .claude: (claudeUsage?.five_hour ?? claudeUsage?.seven_day)?.utilization,
                 .codex: codexTrackingEnabled
                     ? (codexUsage?.fiveHour ?? codexUsage?.weekly)?.usedPercent
                     : nil,

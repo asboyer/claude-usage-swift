@@ -177,6 +177,16 @@ enum StatusDisplayModeSelector {
     }
 }
 
+// MARK: - Session Limit
+
+enum ClaudeSessionLimit {
+    /// Plans without a 5-hour limit (Ultra) return `five_hour: null` beside a weekly reading.
+    /// A response with neither is an error body or an empty fetch, not a signal about the plan.
+    static func isAbsent(fiveHourUtilization: Double?, sevenDayUtilization: Double?) -> Bool {
+        fiveHourUtilization == nil && sevenDayUtilization != nil
+    }
+}
+
 // MARK: - Extra Usage Row Visibility
 
 enum ExtraUsageRowVisibility {
