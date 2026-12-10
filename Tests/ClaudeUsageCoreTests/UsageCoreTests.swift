@@ -227,6 +227,20 @@ struct UsageCoreTests {
         #expect(mode == .percentage)
     }
 
+    // MARK: - Session Limit
+
+    @Test func sessionLimitAbsentWhenOnlyWeeklyIsReported() {
+        #expect(ClaudeSessionLimit.isAbsent(fiveHourUtilization: nil, sevenDayUtilization: 0))
+    }
+
+    @Test func sessionLimitPresentWhenFiveHourIsReported() {
+        #expect(!ClaudeSessionLimit.isAbsent(fiveHourUtilization: 12, sevenDayUtilization: 30))
+    }
+
+    @Test func emptyResponseIsNotTreatedAsMissingSessionLimit() {
+        #expect(!ClaudeSessionLimit.isAbsent(fiveHourUtilization: nil, sevenDayUtilization: nil))
+    }
+
     // MARK: - Extra Usage Row Visibility
 
     private func shouldShowRow(
