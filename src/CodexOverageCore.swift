@@ -146,6 +146,12 @@ struct CodexSessionParser {
             line.contains("\"token_usage_record\"") || line.contains("\"token_count\"")
                 || line.contains("\"turn_context\"") || line.contains("\"thread_settings_applied\"")
         else { return }
+        // Scans run on GCD threads, whose pool drains only when the work item ends, so the
+        // autoreleased JSON objects get a pool per line rather than piling up for the whole scan.
+        autoreleasepool { consumeRecord(line: line) }
+    }
+
+    private mutating func consumeRecord(line: String) {
         guard
             let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)),
             let record = object as? [String: Any],

@@ -39,12 +39,17 @@ enum ClaudeCodeTranscripts {
             for line in LineReader(url: file) {
                 // Every record worth reading carries this type, so the scan skips the rest cheaply.
                 guard line.contains("\"assistant\"") else { continue }
-                guard
-                    let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)),
-                    let record = object as? [String: Any],
-                    let request = parseRequest(record, cutoff: cutoff, seen: &seenRequestIDs)
-                else { continue }
-                requests.append(request)
+                // JSONSerialization hands back autoreleased objects. Callers scan on a GCD thread,
+                // whose pool only drains when the work item ends, so without a pool per line every
+                // record parsed in the scan stays alive at once: gigabytes across a few days of logs.
+                let request = autoreleasepool { () -> TranscriptRequest? in
+                    guard
+                        let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)),
+                        let record = object as? [String: Any]
+                    else { return nil }
+                    return parseRequest(record, cutoff: cutoff, seen: &seenRequestIDs)
+                }
+                if let request { requests.append(request) }
             }
         }
         return requests
@@ -147,7 +152,11 @@ struct LineReader: Sequence, IteratorProtocol {
                 }
                 return String(decoding: buffer, as: UTF8.self)
             }
-            let chunk = (try? handle.read(upToCount: chunkSize)) ?? nil
+            // A sliced Data keeps its whole backing store, so appending to the remainder would grow
+            // the buffer toward the size of the file. Copying it out first keeps one partial line.
+            buffer = Data(buffer)
+            // The chunk comes back autoreleased; see the pool in `recentRequests`.
+            let chunk = autoreleasepool { (try? handle.read(upToCount: chunkSize)) ?? nil }
             if let chunk, !chunk.isEmpty {
                 buffer.append(chunk)
             } else {
