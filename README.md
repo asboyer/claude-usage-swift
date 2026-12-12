@@ -173,24 +173,25 @@ Codex does not report how many credits you have spent past your limits, so the *
 
 **Settings → Codex Extra Usage Window** picks the period the row covers: **Month** (the default, matching Claude's monthly Extra spend; the calendar month in local time), **Week** (Codex's own weekly limit window, from its last reset to its next), or **Day** (since local midnight). The row starts over when the period does, and stays hidden until the estimate is above zero. Hover it for a submenu with the exact period and the spend split by model, each with its share of the tokens behind the estimate (cached input included) on the right; the ⓘ on its last line explains how the estimate is made. Like Claude's Extra spend, the estimate takes over the Codex menu bar text (shown as `$48.07`) while it is growing or while the Codex window is at 100%, and hands back to the percentage once session usage moves again. It is an estimate: only sessions on this Mac are counted (not Codex Cloud tasks or other devices), and requests on models without a published rate are left out (hover the row to see how many).
 
-### Cursor usage
+### Grok usage (Grok Build, formerly Cursor)
 
 Cursor is fetched independently on the same refresh cycle. Unlike Claude and Codex it has no
 rolling window: usage is a dollar budget that resets on your billing cycle, split across two
 buckets that are metered separately.
 
-1. Reads the access token the Cursor CLI stores in the login keychain (`cursor-access-token` / `cursor-user`)
+1. Reads every Cursor access token on this Mac: the one the Cursor CLI stores in the login keychain (`cursor-access-token` / `cursor-user`), and the one Grok Build (Cursor's rebranded client and `grok` CLI) stores in `~/.grok/auth.json` under `cursor::session`. Expired tokens are skipped, the one that expires last is tried first, and a rejected token falls through to the next
 2. Calls `https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage`
-3. Shows `autoPercentUsed` as **Cursor Models** (Composer, Cursor Grok) and `apiPercentUsed` as **Other Models**, both resetting at the end of the billing cycle (weekly-cycle plans have no Other Models pool, so that row is hidden)
+3. Shows `autoPercentUsed` as **Grok Models** (Composer, Cursor Grok) and `apiPercentUsed` as **Other Models**, both resetting at the end of the billing cycle (weekly-cycle plans have no Other Models pool, so that row is hidden)
 
 The two buckets have different limits, so their percentages are not comparable to each other —
 they are the same two bars Cursor shows under Plan & Usage, rounded up the same way. The menu bar
 tracks whichever bucket is closest to running out.
 
-The token is read by running `/usr/bin/security`, the same binary the Cursor CLI uses to store it.
-Reading it any other way would prompt for keychain access on every launch.
+The keychain token is read by running `/usr/bin/security`, the same binary the Cursor CLI uses to store it.
+Reading it any other way would prompt for keychain access on every launch. Grok Build's file is only read;
+its refresh token is never used.
 
-**Requires**: Cursor CLI installed and logged in (`cursor-agent login`). Cursor writes no usage
+**Requires**: Grok Build or the Cursor CLI installed and logged in (`grok`, or `cursor-agent login`). Cursor writes no usage
 snapshot to disk, so there is no offline fallback — if the token is missing or rejected, the Cursor
 section is hidden and the app behaves exactly as before.
 
@@ -319,7 +320,7 @@ All settings are accessible from the **Settings** submenu:
 - **Codex Credit Price** — dollars per Codex credit used to price the overage estimate ($0.04 by default; $0.03, $0.05, or Custom…)
 - **Codex Extra Usage Window** — the period the Codex overage estimate covers: Month (default), Week, or Day
 - **Show Codex Credits** — list the credit count beside each Codex overage dollar figure (off by default, so the row reads like Claude's Extra spend)
-- **Track Cursor Usage** — fetch and display Cursor usage (on by default; turning it off hides the Cursor section)
+- **Track Grok Usage** — fetch and display Grok Build (Cursor) usage (on by default; turning it off hides the Grok section)
 - **Track Opencode** — read and display opencode spend (on by default; turning it off hides the Opencode section)
 - **More** — pin or unpin categories, grouped by provider (Claude: 5-hour, Weekly, Model, Extra, Opus, Sonnet, OAuth Apps, Cowork — Codex: 5-hour, Weekly, Extra — Cursor: Cursor Models, Other Models)
 - **Debug Mode** — copy the latest Claude, Codex, or Cursor request/response as formatted JSON, or copy a `curl` command that uses `CC_TOKEN` from Keychain (handy for reproducing calls in the terminal)
@@ -398,13 +399,13 @@ The Codex section only appears once a fetch returns data. Check, in order:
 
 Until the token is refreshed the app falls back to your most recent local Codex session, which may lag behind actual usage.
 
-### Cursor usage is missing
+### Grok usage is missing
 
 The Cursor section only appears once a fetch returns data. Check, in order:
 
-1. `cursor-agent status` reports you are logged in (run `cursor-agent login` if not)
-2. Settings → **Track Cursor Usage** is checked
-3. Settings → Debug Mode → **Cursor Response** shows the API reply — a 401 there means the token expired, and re-running `cursor-agent login` refreshes it
+1. Grok Build is signed in (`~/.grok/auth.json` exists), or `cursor-agent status` reports you are logged in (run `cursor-agent login` if not)
+2. Settings → **Track Grok Usage** is checked
+3. Settings → Debug Mode → **Grok Response** shows the API reply — a 401 there means every token was rejected; signing in to Grok Build again, or re-running `cursor-agent login`, refreshes it
 
 Cursor keeps no usage snapshot on disk, so there is nothing to fall back to while the token is stale.
 

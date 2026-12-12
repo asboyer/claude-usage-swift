@@ -171,7 +171,7 @@ extension AppDelegate {
         settingsMenu.addItem(overagePeriodItem)
 
         cursorTrackingItem = NSMenuItem(
-            title: "Track Cursor Usage",
+            title: "Track Grok Usage",
             action: #selector(toggleCursorTracking),
             keyEquivalent: ""
         )
@@ -304,14 +304,14 @@ extension AppDelegate {
         debugCodexResponseItem.target = self
         debugMenu.addItem(debugCodexResponseItem)
         let debugCursorRequestItem = NSMenuItem(
-            title: "Cursor Request",
+            title: "Grok Request",
             action: #selector(copyCursorDebugRequest),
             keyEquivalent: ""
         )
         debugCursorRequestItem.target = self
         debugMenu.addItem(debugCursorRequestItem)
         let debugCursorResponseItem = NSMenuItem(
-            title: "Cursor Response",
+            title: "Grok Response",
             action: #selector(copyCursorDebugResponse),
             keyEquivalent: ""
         )

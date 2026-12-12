@@ -25,6 +25,7 @@ swiftc -O -target "$(uname -m)-apple-macos13.0" -o ClaudeUsage.app/Contents/MacO
     src/api/ClaudeDesktopUsageAPI.swift \
     src/api/OAuthUsageAPI.swift \
     src/api/CodexUsageAPI.swift \
+    src/CursorCredentials.swift \
     src/api/CursorUsageAPI.swift \
     src/api/OpencodeUsageAPI.swift \
     src/TimeFormatting.swift \

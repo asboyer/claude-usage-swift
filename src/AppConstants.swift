@@ -36,7 +36,7 @@ let categoryLabels: [String: String] = [
     "codex_five_hour": "5-hour",
     "codex_weekly": "Weekly",
     codexExtraKey: "Extra",
-    "cursor_models": "Cursor Models",
+    "cursor_models": "Grok Models",
     "cursor_other_models": "Other Models",
 ]
 
@@ -50,7 +50,7 @@ func categoryLabel(for key: String) -> String {
 let providerSectionTitles: [UsageProvider: String] = [
     .claude: "Claude",
     .codex: "Codex",
-    .cursor: "Cursor",
+    .cursor: "Grok",
     .opencode: "Opencode",
 ]
 

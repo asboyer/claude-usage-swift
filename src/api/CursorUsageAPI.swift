@@ -41,9 +41,19 @@ var lastCursorResponseForDebug: String?
 private let cursorKeychainAccount = "cursor-user"
 private let cursorKeychainService = "cursor-access-token"
 
-/// Reads the token the Cursor CLI stores in the login keychain.
-func getCursorAccessToken() -> String? {
-    keychainPassword(service: cursorKeychainService, account: cursorKeychainAccount)
+/// Every Cursor access token on this Mac, best first: the Cursor CLI keeps one in the login keychain,
+/// and Grok Build (Cursor's rebranded client and CLI) keeps one in `~/.grok/auth.json`.
+/// Either login can go stale while the other stays fresh, so both are read on every refresh.
+func getCursorAccessTokens() -> [String] {
+    var candidates: [String] = []
+    if let token = keychainPassword(service: cursorKeychainService, account: cursorKeychainAccount) {
+        candidates.append(token)
+    }
+    let grokAuth = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(grokBuildAuthRelativePath)
+    if let data = try? Data(contentsOf: grokAuth), let token = grokBuildCursorToken(authJSON: data) {
+        candidates.append(token)
+    }
+    return orderedCursorTokens(candidates)
 }
 
 private func date(fromMilliseconds string: String?) -> Date? {
@@ -72,8 +82,18 @@ private func usage(from response: CursorAPIUsageResponse) -> CursorUsage? {
 /// Fetches Cursor usage from the same dashboard endpoint the Cursor client uses.
 /// Cursor records no usage snapshot on disk, so there is no offline fallback.
 func fetchCursorUsage(completion: @escaping (CursorUsage?) -> Void) {
+    let tokens = getCursorAccessTokens()
+    if tokens.isEmpty {
+        lastCursorResponseForDebug =
+            "No live Grok token: sign in with Grok Build (`grok`) or the Cursor CLI (`cursor-agent login`)."
+    }
+    fetchCursorUsage(tokens: tokens[...], completion: completion)
+}
+
+/// Tries each token in turn, moving to the next only when Cursor rejects the current one.
+private func fetchCursorUsage(tokens: ArraySlice<String>, completion: @escaping (CursorUsage?) -> Void) {
     guard
-        let token = getCursorAccessToken(),
+        let token = tokens.first,
         let url = URL(string: "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage")
     else {
         completion(nil)
@@ -113,6 +133,11 @@ func fetchCursorUsage(completion: @escaping (CursorUsage?) -> Void) {
             lastCursorResponseForDebug = String(data: prettyData, encoding: .utf8)
         } else {
             lastCursorResponseForDebug = String(data: data, encoding: .utf8)
+        }
+
+        if httpResponse.statusCode == 401 || httpResponse.statusCode == 403, tokens.count > 1 {
+            fetchCursorUsage(tokens: tokens.dropFirst(), completion: completion)
+            return
         }
 
         guard
